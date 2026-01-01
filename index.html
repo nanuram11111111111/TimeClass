@@ -1,0 +1,535 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Smart Student Hub</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&display=swap');
+
+        :root {
+            --bg: #050505;
+            --card-bg: #141416;
+            --accent: #2979FF;
+            --text-primary: #ffffff;
+            --text-secondary: #9e9ea5;
+            --lab-color: #00E676;
+            --break-color: #FFC400;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-primary);
+            font-family: 'DM Sans', sans-serif;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            touch-action: pan-y; /* Allow vertical scroll, but we handle touch on wheel */
+        }
+        
+        body.menu-open { overflow: hidden; }
+
+        .app-container {
+            width: 100%;
+            max-width: 480px;
+            padding: 20px;
+            padding-bottom: 140px;
+            position: relative;
+            z-index: 1;
+            transition: filter 0.3s ease;
+        }
+
+        body.menu-open .app-container {
+            filter: blur(10px) brightness(0.4);
+            pointer-events: none;
+        }
+
+        /* --- HEADER & TIMETABLE STYLES (Keep existing beautiful styles) --- */
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; margin-top: 10px; }
+        .date-group h1 { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.5px; }
+        .date-group p { color: var(--text-secondary); font-size: 0.9rem; font-weight: 500; }
+        .live-clock { font-family: 'DM Mono', monospace; font-size: 1.1rem; background: #222; padding: 8px 14px; border-radius: 12px; font-weight: 600; border: 1px solid #333;}
+
+        /* DAY SELECTOR */
+        .day-selector { display: flex; overflow-x: auto; gap: 10px; margin-bottom: 25px; padding-bottom: 5px; scrollbar-width: none; }
+        .day-selector::-webkit-scrollbar { display: none; }
+        .day-btn {
+            background: var(--card-bg); color: #fff; border: 1px solid #333;
+            padding: 10px 20px; border-radius: 25px; font-size: 0.9rem; font-weight: 500;
+            white-space: nowrap; cursor: pointer; transition: 0.3s ease;
+        }
+        .day-btn.active { background: var(--accent); border-color: var(--accent); box-shadow: 0 4px 20px rgba(41, 121, 255, 0.4); }
+
+        /* HERO CARD */
+        .hero-section { margin-bottom: 30px; }
+        .active-card {
+            background: linear-gradient(170deg, #1c1c1e 0%, #0f0f10 100%);
+            border-radius: 24px; padding: 24px; position: relative; overflow: hidden;
+            box-shadow: 0 20px 40px -10px rgba(0,0,0,0.8); border: 1px solid rgba(255,255,255,0.08);
+        }
+        .active-card.lab-active { border: 1px solid var(--lab-color); box-shadow: 0 10px 30px -10px rgba(0, 230, 118, 0.2); }
+        .active-card.break-active { border: 1px solid var(--break-color); }
+        
+        .status-badge {
+            display: inline-flex; align-items: center; gap: 8px;
+            font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;
+            margin-bottom: 15px; color: var(--accent); background: rgba(41, 121, 255, 0.1);
+            padding: 6px 12px; border-radius: 20px;
+        }
+        .pulsing-dot { width: 8px; height: 8px; background: currentColor; border-radius: 50%; box-shadow: 0 0 10px currentColor; animation: pulse 1.5s infinite; }
+        .subject-large { font-size: 1.8rem; font-weight: 700; line-height: 1.2; margin-bottom: 5px; color: #fff; }
+        .subject-code-hero { font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 15px; display: inline-block; background: #222; padding: 2px 8px; border-radius: 6px;}
+        .teacher-row { display: flex; align-items: center; gap: 10px; margin-bottom: 25px; }
+        .teacher-avatar { width: 32px; height: 32px; background: #333; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; color: #ccc;}
+        .teacher-name { color: #ddd; font-size: 1rem; font-weight: 500; }
+        .time-row { display: flex; justify-content: space-between; align-items: flex-end; font-size: 0.9rem; color: var(--text-secondary); font-weight: 600; }
+        .big-time { font-size: 1.8rem; color: var(--text-primary); font-weight: 700; line-height: 1; }
+        .progress-track { position: absolute; bottom: 0; left: 0; width: 100%; height: 4px; background: rgba(255,255,255,0.1); }
+        .progress-fill { height: 100%; width: 0%; transition: width 1s linear; box-shadow: 0 -2px 10px var(--accent); }
+
+        /* TIMELINE */
+        .section-title { color: var(--text-secondary); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 15px; padding-left: 5px; font-weight: 800; }
+        .timeline { display: flex; flex-direction: column; gap: 14px; }
+        .timeline-item {
+            display: flex; align-items: center; background: var(--card-bg); padding: 16px;
+            border-radius: 18px; gap: 15px; border: 1px solid rgba(255,255,255,0.05);
+            transition: transform 0.2s; position: relative; overflow: hidden;
+        }
+        .timeline-item.is-lab { border-left: 4px solid var(--lab-color); }
+        .timeline-item.is-break { border-left: 4px solid var(--break-color); background: #1a1a10; }
+        .t-time-col { display: flex; flex-direction: column; align-items: center; min-width: 55px; border-right: 1px solid rgba(255,255,255,0.1); padding-right: 15px; }
+        .t-start { font-size: 1rem; font-weight: 700; color: #fff; }
+        .t-end { font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px; }
+        .t-info { flex: 1; }
+        .t-sub { font-weight: 700; font-size: 1rem; margin-bottom: 4px; color: #fff; line-height: 1.3; }
+        .t-code { font-size: 0.65rem; background: #252525; padding: 2px 6px; border-radius: 4px; color: #aaa; vertical-align: middle; margin-right: 5px; letter-spacing: 0.5px;}
+        .t-teacher { font-size: 0.85rem; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+        .t-icon { width: 42px; height: 42px; border-radius: 12px; background: rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; color: #888; font-size: 1.1rem; flex-shrink: 0; }
+        .is-lab .t-icon { color: var(--lab-color); background: rgba(0, 230, 118, 0.1); }
+        .empty-state { text-align: center; padding: 50px 20px; color: var(--text-secondary); opacity: 0.7; }
+
+        /* =========================================
+           ROTATABLE HUB (WHEEL UI)
+           ========================================= */
+        
+        /* Floating Trigger Button (Corner) */
+        .hub-trigger {
+            position: fixed; bottom: 30px; right: 30px; width: 65px; height: 65px;
+            background: #000; border-radius: 50%; z-index: 1000;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            border: 2px solid rgba(255,255,255,0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            cursor: pointer; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .hub-trigger i { font-size: 1.5rem; color: var(--text-primary); }
+        .hub-trigger span { font-size: 0.6rem; font-weight: 800; margin-top: 2px; color: var(--accent); }
+        .hub-trigger:active { transform: scale(0.9); }
+
+        /* Full Screen Overlay */
+        .hub-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(8px);
+            z-index: 2000;
+            display: flex; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .hub-overlay.active { opacity: 1; pointer-events: auto; }
+
+        /* The Rotatable Wheel Disc */
+        .wheel-container {
+            width: 340px; height: 340px;
+            position: relative;
+            border-radius: 50%;
+            /* Glassmorphism for the disc */
+            background: radial-gradient(circle, rgba(20,20,20,0) 30%, rgba(40,40,40,0.4) 100%);
+            border: 1px solid rgba(255,255,255,0.05);
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
+            display: flex; align-items: center; justify-content: center;
+            transform: scale(0.8); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            touch-action: none; /* Crucial for drag */
+        }
+        
+        .hub-overlay.active .wheel-container { transform: scale(1); }
+
+        /* The Dashed Circle Decoration */
+        .wheel-track {
+            position: absolute; width: 100%; height: 100%; border-radius: 50%;
+            border: 1px dashed rgba(255,255,255,0.2); pointer-events: none;
+        }
+
+        /* The Center Static Hub */
+        .center-hub {
+            position: absolute; width: 80px; height: 80px;
+            background: #000; border-radius: 50%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            border: 2px solid var(--accent);
+            box-shadow: 0 0 30px rgba(41, 121, 255, 0.3);
+            z-index: 10; cursor: pointer;
+        }
+        .center-hub span { font-size: 0.7rem; font-weight: 800; color: #fff; letter-spacing: 1px; margin-top: 4px; }
+        .center-hub i { color: var(--accent); font-size: 1.2rem; }
+
+        /* Individual Satellites (Tools) */
+        .satellite-wrapper {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 0; height: 0;
+            /* No transition on rotate to make drag instant */
+        }
+
+        .satellite {
+            position: absolute;
+            /* Position relative to wrapper center */
+            left: -35px; top: -140px; /* -140px pushes it out to the radius */
+            width: 70px; height: 70px;
+            background: #1a1a1a;
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-decoration: none;
+            color: #fff;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            transform-origin: center center;
+            /* Transition for color/hover only */
+            transition: background 0.2s, transform 0.1s; 
+        }
+
+        /* Icon Colors */
+        .sat-gpt i { color: #10a37f; }
+        .sat-gem i { color: #E9427D; }
+        .sat-cop i { color: #3a7eff; }
+        .sat-swa i { color: #FF9F43; }
+        .sat-per i { color: #22b8cf; }
+
+        .satellite i { font-size: 1.4rem; margin-bottom: 5px; }
+        .satellite span { font-size: 0.55rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.8; }
+
+        .satellite:active { background: #333; }
+
+        @keyframes pulse { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.3); } 100% { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    
+    <header>
+        <div class="date-group">
+            <p id="current-day">Loading...</p>
+            <h1 id="greeting">Hello!</h1>
+        </div>
+        <div class="live-clock" id="clock">00:00</div>
+    </header>
+
+    <div class="day-selector" id="day-selector"></div>
+    <div id="hero-container" class="hero-section"></div>
+    <div class="section-title">Schedule for <span id="schedule-day-label">Today</span></div>
+    <div class="timeline" id="timeline-container"></div>
+
+</div>
+
+<div class="hub-trigger" id="hub-trigger" onclick="toggleHub()">
+    <i class="fas fa-fingerprint"></i>
+    <span>HUB</span>
+</div>
+
+<div class="hub-overlay" id="hub-overlay">
+    
+    <div class="wheel-container" id="wheel">
+        <div class="wheel-track"></div>
+        
+        <div class="center-hub" onclick="toggleHub()">
+            <i class="fas fa-times"></i>
+            <span>CLOSE</span>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // --- TIMETABLE DATA ---
+    const timetable = {
+        "Mon": [
+            { s: "08:00", e: "09:00", sub: "Big Data Analysis", code: "BCACCA4101", t: "Ms. Prema Kumari", icon: "fa-database" }, 
+            { s: "09:00", e: "10:00", sub: "IOT", code: "BCAECA4112", t: "Ms. Anshul Ojha", icon: "fa-network-wired" }, 
+            { s: "10:00", e: "11:00", sub: "Adv Java Programming", code: "BCACCA4111", t: "Mr. Gaurav Jain", icon: "fa-java" }, 
+            { s: "11:00", e: "11:15", sub: "BREAK", code: "", t: "", icon: "fa-mug-hot" }, 
+            { s: "11:15", e: "12:15", sub: "Adv Data Structure", code: "BCACCA4102", t: "Ms. Apoorva Sharma", icon: "fa-sitemap" }, 
+            { s: "12:15", e: "13:15", sub: "Mgmt Info System", code: "BCACCA4103", t: "Ms. Sonu Sharma", icon: "fa-file-invoice" }
+        ],
+        "Tue": [
+            { s: "08:00", e: "09:00", sub: "Big Data Analysis", code: "BCACCA4101", t: "Ms. Prema Kumari", icon: "fa-database" }, 
+            { s: "09:00", e: "10:00", sub: "ITS-1", code: "BCACCA4401", t: "Mr. Pratap Singh", icon: "fa-laptop-code" }, 
+            { s: "10:00", e: "11:00", sub: "SEC (Tech)", code: "", t: "FACE", icon: "fa-microchip" }, 
+            { s: "11:00", e: "11:15", sub: "BREAK", code: "", t: "", icon: "fa-mug-hot" }, 
+            { s: "11:15", e: "12:15", sub: "Adv Java Programming", code: "BCAECA4111", t: "Mr. Gaurav Jain", icon: "fa-java" }, 
+            { s: "12:15", e: "13:15", sub: "IOT", code: "BCAECA4112", t: "Ms. Anshul Ojha", icon: "fa-network-wired" }
+        ],
+        "Wed": [
+            { s: "08:00", e: "09:00", sub: "Mgmt Info System", code: "BCACCA4103", t: "Ms. Sonu Sharma", icon: "fa-file-invoice" }, 
+            { s: "09:00", e: "10:00", sub: "ITS-1", code: "BCACCA4401", t: "Mr. Pratap Singh", icon: "fa-laptop-code" }, 
+            { s: "10:00", e: "11:00", sub: "AEC (CRT)", code: "", t: "FACE", icon: "fa-brain" }, 
+            { s: "11:00", e: "11:15", sub: "BREAK", code: "", t: "", icon: "fa-mug-hot" }, 
+            { s: "11:15", e: "12:15", sub: "Adv Data Structure", code: "BCACCA4102", t: "Ms. Apoorva Sharma", icon: "fa-sitemap" }, 
+            { s: "12:15", e: "13:15", sub: "Adv Java Programming", code: "BCACCA4111", t: "Mr. Gaurav Jain", icon: "fa-java" }
+        ],
+        "Thu": [
+            { s: "08:00", e: "09:00", sub: "Business Intelligence", code: "BUVCVD4102", t: "Ms. Gyanvi Jaiswal", icon: "fa-chart-pie" }, 
+            { s: "09:00", e: "10:00", sub: "MOOC Course-III", code: "", t: "Mr. Gaurav Jain", icon: "fa-globe" }, 
+            { s: "10:00", e: "11:00", sub: "Adv Data Structure", code: "BCACCA4102", t: "Ms. Apoorva Sharma", icon: "fa-sitemap" }, 
+            { s: "11:00", e: "11:15", sub: "BREAK", code: "", t: "", icon: "fa-mug-hot" }, 
+            { s: "11:15", e: "13:15", sub: "Big Data Analysis Lab", code: "BCACCA4201", t: "Ms. Prema Kumari", icon: "fa-flask", isLab: true }
+        ],
+        "Fri": [
+            { s: "08:00", e: "09:00", sub: "Business Intelligence", code: "BUVCVD4102", t: "Ms. Gyanvi Jaiswal", icon: "fa-chart-pie" }, 
+            { s: "09:00", e: "10:00", sub: "Big Data Analysis", code: "BCACCA4101", t: "Ms. Prema Kumari", icon: "fa-database" }, 
+            { s: "10:00", e: "11:00", sub: "IOT", code: "BCAECA4112", t: "Ms. Anshul Ojha", icon: "fa-network-wired" }, 
+            { s: "11:00", e: "11:15", sub: "BREAK", code: "", t: "", icon: "fa-mug-hot" }, 
+            { s: "11:15", e: "13:15", sub: "Adv Java Programming Lab", code: "BCAECA4211", t: "Mr. Gaurav Jain", icon: "fa-flask", isLab: true }
+        ],
+        "Sat": [
+            { s: "08:00", e: "09:00", sub: "Mgmt Info System", code: "BCACCA4103", t: "Ms. Sonu Sharma", icon: "fa-file-invoice" }, 
+            { s: "09:00", e: "10:00", sub: "SEC (Tech)", code: "", t: "FACE", icon: "fa-microchip" }, 
+            { s: "10:00", e: "11:00", sub: "AEC (CRT)", code: "", t: "FACE", icon: "fa-brain" }, 
+            { s: "11:00", e: "11:15", sub: "BREAK", code: "", t: "", icon: "fa-mug-hot" }, 
+            { s: "11:15", e: "13:15", sub: "IOT Lab", code: "BCAECA4212", t: "Ms. Anshul Ojha", icon: "fa-flask", isLab: true }
+        ]
+    };
+
+    const daysShort = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    let selectedDayIndex = new Date().getDay();
+
+    // --- WHEEL LOGIC (THE NEW PART) ---
+    const tools = [
+        { name: "ChatGPT", url: "https://chat.openai.com", icon: "fa-robot", class: "sat-gpt" },
+        { name: "Gemini", url: "https://gemini.google.com", icon: "fa-brain", class: "sat-gem" },
+        { name: "Copilot", url: "https://copilot.microsoft.com", icon: "fa-wind", class: "sat-cop" },
+        { name: "Swayam", url: "https://swayam.gov.in/mycourses", icon: "fa-graduation-cap", class: "sat-swa" },
+        { name: "Search", url: "https://www.perplexity.ai", icon: "fa-search", class: "sat-per" }
+    ];
+
+    let currentRotation = 0;
+
+    function initWheel() {
+        const wheel = document.getElementById('wheel');
+        const count = tools.length;
+        const angleStep = 360 / count;
+
+        // Create Satellites
+        tools.forEach((tool, index) => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'satellite-wrapper';
+            // Initial Position
+            const angle = index * angleStep;
+            wrapper.style.transform = `rotate(${angle}deg)`;
+            
+            const link = document.createElement('a');
+            link.href = tool.url;
+            link.target = "_blank";
+            link.className = `satellite ${tool.class}`;
+            link.innerHTML = `<i class="fas ${tool.icon}"></i><span>${tool.name}</span>`;
+            
+            // Counter-rotate initially so text is straight
+            link.style.transform = `rotate(${-angle}deg)`;
+
+            wrapper.appendChild(link);
+            wheel.appendChild(wrapper);
+        });
+
+        // Add Drag Logic
+        setupDragLogic(wheel);
+    }
+
+    function setupDragLogic(wheelElement) {
+        let isDragging = false;
+        let startAngle = 0;
+        let startRotation = 0;
+        let centerX, centerY;
+
+        const getAngle = (x, y) => {
+            const rect = wheelElement.getBoundingClientRect();
+            centerX = rect.left + rect.width / 2;
+            centerY = rect.top + rect.height / 2;
+            return Math.atan2(y - centerY, x - centerX) * (180 / Math.PI);
+        };
+
+        const handleStart = (e) => {
+            isDragging = true;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            startAngle = getAngle(clientX, clientY);
+            startRotation = currentRotation;
+            wheelElement.style.transition = 'none'; // Disable transition for instant drag
+        };
+
+        const handleMove = (e) => {
+            if (!isDragging) return;
+            e.preventDefault(); // Stop scrolling while dragging wheel
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const angle = getAngle(clientX, clientY);
+            const delta = angle - startAngle;
+            
+            currentRotation = startRotation + delta;
+            updateWheelVisuals(wheelElement);
+        };
+
+        const handleEnd = () => {
+            isDragging = false;
+            wheelElement.style.transition = 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)'; // Re-enable physics
+        };
+
+        wheelElement.addEventListener('touchstart', handleStart, {passive: false});
+        wheelElement.addEventListener('touchmove', handleMove, {passive: false});
+        wheelElement.addEventListener('touchend', handleEnd);
+        wheelElement.addEventListener('mousedown', handleStart);
+        window.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleEnd);
+    }
+
+    function updateWheelVisuals(wheelElement) {
+        // Rotate the entire container
+        wheelElement.style.transform = `scale(1) rotate(${currentRotation}deg)`;
+        
+        // Counter-rotate the icons inside so they stay upright
+        const satellites = document.querySelectorAll('.satellite');
+        const wrappers = document.querySelectorAll('.satellite-wrapper');
+        const count = satellites.length;
+        const angleStep = 360 / count;
+
+        satellites.forEach((sat, index) => {
+            // The wrapper is at index * 72deg. The wheel is at currentRotation.
+            // Total rotation affecting the satellite wrapper is (index*72 + currentRotation).
+            // To keep icon upright, we must rotate it by -(index*72 + currentRotation).
+            const wrapperAngle = index * angleStep;
+            sat.style.transform = `rotate(${-(wrapperAngle + currentRotation)}deg)`;
+        });
+    }
+
+    // --- APP LOGIC ---
+    function toggleHub() {
+        const overlay = document.getElementById('hub-overlay');
+        const body = document.body;
+        overlay.classList.toggle('active');
+        body.classList.toggle('menu-open');
+        
+        if (overlay.classList.contains('active')) {
+            // Reset wheel or leave it as last position? Let's leave it.
+        }
+    }
+
+    document.getElementById('hub-overlay').addEventListener('click', (e) => {
+        // Only close if clicking the background, not the wheel
+        if (e.target.id === 'hub-overlay') toggleHub();
+    });
+
+    const getMins = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; }
+
+    function renderDaySelector() {
+        const container = document.getElementById('day-selector');
+        let html = '';
+        daysShort.forEach((day, index) => {
+            if (index === 0) return;
+            const isActive = index === selectedDayIndex ? 'active' : '';
+            html += `<button class="day-btn ${isActive}" onclick="changeDay(${index})">${day}</button>`;
+        });
+        container.innerHTML = html;
+    }
+
+    function changeDay(index) {
+        selectedDayIndex = index;
+        renderDaySelector();
+        updateDashboard(true);
+    }
+
+    function renderHero(activeSlot, now) {
+        const container = document.getElementById('hero-container');
+        if (!activeSlot) { container.innerHTML = ''; return; }
+        const isBreak = activeSlot.sub === "BREAK";
+        const isLab = activeSlot.isLab === true;
+        const startMs = new Date(now).setHours(...activeSlot.s.split(':'), 0);
+        const endMs = new Date(now).setHours(...activeSlot.e.split(':'), 0);
+        const progress = Math.min(100, Math.max(0, ((now - startMs) / (endMs - startMs)) * 100));
+        const diffMins = Math.ceil((endMs - now) / 60000);
+        let statusColor = isBreak ? 'var(--break-color)' : isLab ? 'var(--lab-color)' : 'var(--accent)';
+        let statusText = isBreak ? 'Break Time' : isLab ? 'Lab Session' : 'Lecture';
+        let cardClass = isBreak ? 'break-active' : isLab ? 'lab-active' : '';
+
+        container.innerHTML = `
+            <div class="active-card ${cardClass}">
+                <div class="status-badge" style="color: ${statusColor}; background: rgba(255,255,255,0.08)">
+                    <div class="pulsing-dot"></div> ${statusText}
+                </div>
+                ${activeSlot.code ? `<div class="subject-code-hero">${activeSlot.code}</div>` : ''}
+                <div class="subject-large">${activeSlot.sub}</div>
+                <div class="teacher-row">
+                     <div class="teacher-avatar"><i class="fas ${activeSlot.icon}"></i></div>
+                     <div class="teacher-name">${activeSlot.t}</div>
+                </div>
+                <div class="time-row">
+                    <span>Ends in ${diffMins} min</span> <span class="big-time">${activeSlot.e}</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width: ${progress}%; background: ${statusColor}"></div></div>
+            </div>`;
+    }
+
+    function renderTimeline(schedule, currentMins, isToday) {
+        const container = document.getElementById('timeline-container');
+        let html = '';
+        if (!schedule) { container.innerHTML = `<div class="empty-state"><i class="fas fa-bed"></i><p>No classes scheduled.</p></div>`; return; }
+        let hasFutureClasses = false;
+        schedule.forEach(slot => {
+            const endMins = getMins(slot.e);
+            if (!isToday || endMins > currentMins) {
+                hasFutureClasses = true;
+                const isBreak = slot.sub === "BREAK";
+                const isLab = slot.isLab === true;
+                const itemClass = isBreak ? 'is-break' : isLab ? 'is-lab' : '';
+                html += `
+                    <div class="timeline-item ${itemClass}">
+                        <div class="t-time-col"><span class="t-start">${slot.s}</span><span class="t-end">${slot.e}</span></div>
+                        <div class="t-info">
+                            ${slot.code ? `<span class="t-code">${slot.code}</span>` : ''}
+                            <div class="t-sub">${slot.sub}</div>
+                            <div class="t-teacher">${slot.t ? '<i class="fas fa-user-circle"></i> ' + slot.t : ''}</div>
+                        </div>
+                        <div class="t-icon"><i class="fas ${slot.icon}"></i></div>
+                    </div>`;
+            }
+        });
+        if (!hasFutureClasses && isToday) { html = `<div class="empty-state"><i class="fas fa-check-circle" style="color: var(--lab-color)"></i><p>Classes over for today!</p></div>`; }
+        container.innerHTML = html;
+    }
+
+    function updateDashboard(force = false) {
+        const now = new Date();
+        const currentMins = now.getHours() * 60 + now.getMinutes();
+        document.getElementById('clock').innerText = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        document.getElementById('current-day').innerText = now.toLocaleDateString([], {weekday:'long', day:'numeric', month:'short'});
+        const hr = now.getHours();
+        document.getElementById('greeting').innerText = hr < 12 ? "Good Morning" : hr < 17 ? "Good Afternoon" : "Good Evening";
+        const viewDayIndex = selectedDayIndex;
+        const viewDayShort = daysShort[viewDayIndex];
+        const isToday = viewDayIndex === now.getDay();
+        document.getElementById('schedule-day-label').innerText = isToday ? "Today" : daysShort[viewDayIndex];
+        const daySchedule = timetable[viewDayShort];
+        let activeSlot = null;
+        if (isToday && daySchedule) { activeSlot = daySchedule.find(s => { const start = getMins(s.s); const end = getMins(s.e); return currentMins >= start && currentMins < end; }); }
+        renderHero(activeSlot, now);
+        renderTimeline(daySchedule, isToday ? currentMins : -1, isToday);
+    }
+
+    // Init
+    initWheel();
+    renderDaySelector();
+    updateDashboard();
+    setInterval(() => updateDashboard(), 5000);
+</script>
+</body>
+</html>
